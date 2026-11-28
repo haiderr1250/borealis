@@ -1,0 +1,16 @@
+{
+  "name": "borealis-market",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Borealis marketplace — Discord-gated storefronts, seller shops, PayPal and crypto checkout.",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "register-commands": "node scripts/register-commands.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,66 @@
+services:
+  - type: web
+    name: borealis-market
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: node bot/src/run.js
+    healthCheckPath: /
+    disk:
+      name: data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DISCORD_CLIENT_ID
+        value: "1575998585906925719"
+      - key: CURRENCY
+        value: USD
+      - key: MOCK_PAYMENTS
+        value: "1"
+      - key: STRIPE_AUTOMATIC_TAX
+        value: "0"
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: ACCESS_ROLE_ID
+        sync: false
+      - key: SELLER_ROLE_ID
+        sync: false
+      - key: ADMIN_ROLE_ID
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: BOT_ADMIN_IDS
+        sync: false
+      - key: BOT_ADMIN_ROLE_IDS
+        sync: false
+      - key: BOT_AUTHORIZE
+        sync: false
+      - key: MOVE_TARGETS
+        sync: false
+      - key: DISCORD_INVITE
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_MODE
+        sync: false
+      - key: COINBASE_COMMERCE_API_KEY
+        sync: false
+      - key: COINBASE_WEBHOOK_SECRET
+        sync: false

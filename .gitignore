@@ -1,0 +1,7 @@
+.env
+data/
+.tools/
+node_modules/
+bot/logs/
+bot/run.pid
+.shots/

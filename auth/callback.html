@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Signing in — Borealis</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #05070c; color: #d8e2f0;
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  .box { text-align: center; padding: 32px; max-width: 420px; }
+  .dot { width: 34px; height: 34px; margin: 0 auto 18px; border-radius: 50%;
+    border: 2px solid rgba(120,190,255,.25); border-top-color: #7bc0ff;
+    animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  p { margin: 0; color: #8fa3bd; }
+  a { color: #7bc0ff; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="dot"></div>
+  <p id="msg">Finishing Discord sign-in…</p>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.hash.slice(1));
+  var err = params.get("error_description") || params.get("error");
+  var token = params.get("access_token");
+  var state = params.get("state");
+  history.replaceState(null, "", "/auth/callback.html");
+  function fail(text) {
+    document.getElementById("msg").textContent = text;
+    setTimeout(function () {
+      location.replace("/?auth_error=" + encodeURIComponent(text));
+    }, 1200);
+  }
+  if (err) return fail(err);
+  if (!token) return fail("Discord sent no token. Try again.");
+  fetch("/api/auth/token", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "x-borealis": "1" },
+    body: JSON.stringify({ access_token: token, state: state })
+  })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (out) {
+      if (out.ok) { document.getElementById("msg").textContent = "Signed in."; location.replace("/#/"); }
+      else fail((out.d && out.d.error) || "Sign-in failed");
+    })
+    .catch(function () { fail("Sign-in failed. Try again."); });
+})();
+</script>
+</body>
+</html>
