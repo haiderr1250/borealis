@@ -732,21 +732,9 @@ body.has-cursor .spot { opacity: 1; }
 
 /* ---------- browse filters ---------- */
 .filters { display: grid; gap: 14px; margin-bottom: 30px; }
-.filter-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.filter-row { display: flex; align-items: center; justify-content: flex-end; gap: 18px; flex-wrap: wrap; }
 .filter-right { display: flex; align-items: center; gap: 12px; }
 .vault-section { scroll-margin-top: 6.5rem; }
-.pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.pill {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 36px; padding: 0 15px;
-  border-radius: 99px; border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.02);
-  font-size: 13px; font-weight: 500; color: var(--muted);
-  transition: color 0.2s, background 0.2s, border-color 0.2s, transform 0.2s var(--ease);
-}
-.pill:hover { color: var(--ink); border-color: var(--line-strong); transform: translateY(-1px); }
-.pill.on { color: #fff; background: rgb(var(--accent-rgb) / 0.14); border-color: rgb(var(--accent-rgb) / 0.5); }
-.pill i { font-style: normal; font-size: 10.5px; color: var(--dim); }
 .select-wrap { position: relative; }
 .select-wrap select {
   appearance: none;

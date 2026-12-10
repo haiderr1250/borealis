@@ -412,13 +412,9 @@ export function homePage(data, ctx) {
   });
 }
 
-function filterBar(query, counts, games) {
-  const cats = [{ key: '', label: 'All' }, ...CATEGORIES.filter((cat) => counts[cat.key])];
+function filterBar(query, games) {
   return html`<section class="filters" data-filters>
     <div class="filter-row">
-      <div class="pill-row">
-        ${cats.map((cat) => html`<a class="pill ${query.cat === cat.key ? 'on' : ''}" href="/browse${qs({ q: query.q, cat: cat.key, game: query.game, sort: query.sort })}">${cat.label}${cat.key ? html` <i>${counts[cat.key] ?? 0}</i>` : ''}</a>`)}
-      </div>
       <div class="filter-right">
         <div class="select-wrap">
           <select data-nav-select aria-label="Sort">
@@ -447,7 +443,7 @@ function qs(params) {
 }
 
 export function browsePage(data, ctx) {
-  const { products, query, counts, games, total } = data;
+  const { products, query, games, total } = data;
   return layout({
     title: 'Marketplace',
     ctx,
@@ -455,7 +451,7 @@ export function browsePage(data, ctx) {
     wide: true,
     body: html`
     ${pageHead('The market', 'Find your next edge', `${total} live ${total === 1 ? 'listing' : 'listings'}${query.q ? ` matching “${query.q}”` : ''}.`)}
-    ${filterBar(query, counts, games)}
+    ${filterBar(query, games)}
     ${products.length
       ? html`<div class="grid cards browse-grid">${products.map((product) => productCard(product, { wishlist: Boolean(ctx.user), wishIds: data.wishIds }))}</div>`
       : html`<div class="empty">
