@@ -736,7 +736,7 @@ export function loginPage(data, ctx) {
       <div class="auth-card card-panel" data-reveal>
         <img src="/assets/logo.png" alt="" width="52" height="52" />
         <h1>Sign in to Borealis</h1>
-        <p>Discord is the account. One identity for checkout, keys, reviews and your order library.</p>
+        <p>Discord is the account. One identity for checkout, keys and your order library.</p>
         ${data.discord
           ? html`<a class="btn btn-discord btn-block" href="/auth/discord?next=${encodeURIComponent(data.next)}">${icon('discord', 18)} Continue with Discord</a>`
           : html`<div class="note">Discord OAuth is not configured yet - add DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.</div>`}
