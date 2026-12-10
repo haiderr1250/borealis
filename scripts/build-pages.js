@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'docs');
-const BASE = '/borealis.github.io';
+const BASE = '/borealis';
 const INVITE = process.env.DISCORD_INVITE || 'https://discord.gg/JPTYFhuHA8';
 
 const CATEGORIES = [
