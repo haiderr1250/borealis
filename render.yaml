@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: borealis-market
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: borealis-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: PUBLIC_URL
+        sync: false
+      - key: DATABASE_FILE
+        value: /app/data/market.db
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_DISCORD_IDS
+        value: "1276167889618997344"
+      - key: DISCORD_INVITE
+        value: https://discord.gg/JPTYFhuHA8
+      - key: WEB_DEV_LOGIN
+        value: "0"
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ORDER_WEBHOOK_URL
+        sync: false

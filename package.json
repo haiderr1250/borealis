@@ -1,0 +1,16 @@
+{
+  "name": "borealis-market",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Borealis marketplace - digital tools, cheats, scripts and jailbreak kits",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "reset": "node scripts/reset.js"
+  }
+}

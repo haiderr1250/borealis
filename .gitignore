@@ -1,0 +1,5 @@
+.env
+data/
+qa-*.png
+qa-*.jpg
+node_modules/
