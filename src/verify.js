@@ -27,7 +27,7 @@ const BODY = `<!doctype html>
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
 background:#05070d;color:#e5e9f2;font:15px/1.6 system-ui,Segoe UI,sans-serif;
 background-image:radial-gradient(55% 45% at 50% 0%,rgba(139,92,246,.20),transparent 70%),radial-gradient(45% 40% at 85% 100%,rgba(103,232,249,.10),transparent 70%)}
-.banner{width:min(640px,92vw);border-radius:16px;overflow:hidden;border:1px solid rgba(148,163,184,.18);box-shadow:0 24px 70px rgba(0,0,0,.6);line-height:0}
+.banner{width:min(210px,50vw);border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,.18);box-shadow:0 18px 50px rgba(0,0,0,.6);line-height:0}
 .banner img{width:100%;height:auto;display:block}
 .card{width:min(440px,92vw);background:rgba(15,20,32,.94);border:1px solid rgba(148,163,184,.18);border-radius:18px;padding:32px 30px;text-align:left;box-shadow:0 30px 80px rgba(0,0,0,.55)}
 .brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#94a3b8;margin-bottom:16px}
