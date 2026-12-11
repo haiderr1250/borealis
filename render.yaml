@@ -17,6 +17,12 @@ services:
         sync: false
       - key: DISCORD_CLIENT_SECRET
         sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: GUILD_ID
+        value: "1575892562563039322"
+      - key: VERIFY_ROLE_ID
+        value: "1576641151946203429"
       - key: ADMIN_DISCORD_IDS
         value: "1276167889618997344"
       - key: DISCORD_INVITE

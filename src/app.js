@@ -18,6 +18,7 @@ import {
   getCart,
   saveCart,
 } from './auth.js';
+import { verifyPage, start as verifyStart, callback as verifyCallback } from './verify.js';
 import {
   html,
   money,
@@ -273,6 +274,18 @@ async function route(req, res) {
     return json(res, 200, { ok: true, service: 'borealis-market', products: sql.get('SELECT COUNT(*) AS c FROM products').c });
   }
 
+  if (method === 'GET' && (pathname === '/' || pathname === '/verify')) {
+    return verifyPage(res);
+  }
+
+  if (method === 'GET' && pathname === '/verify/start') {
+    return verifyStart(res);
+  }
+
+  if (method === 'GET' && pathname === '/verify/callback') {
+    return verifyCallback(req, res, url);
+  }
+
   const session = getSession(req);
   const ctx = {
     session,
@@ -305,25 +318,6 @@ async function route(req, res) {
       if (orderId && markPaid(orderId)) await notifyOrder(orderId, 'paid');
     }
     return json(res, 200, { received: true });
-  }
-
-  if (method === 'GET' && pathname === '/') {
-    const featured = listProducts({ featured: true, limit: 6 });
-    const newest = listProducts({ sort: 'newest', limit: 8 });
-    const stats = {
-      products: sql.get("SELECT COUNT(*) AS c FROM products WHERE status = 'live'").c,
-      orders: sql.get("SELECT COUNT(*) AS c FROM orders WHERE status IN ('paid','delivered')").c,
-      delivered: sql.get("SELECT COUNT(*) AS c FROM order_items WHERE status = 'delivered'").c,
-      games: sql.get("SELECT COUNT(DISTINCT game) AS c FROM products WHERE status = 'live' AND game IS NOT NULL AND game != ''").c,
-    };
-    const wishIds = wishIdsFor(user);
-    return sendHtml(res, homePage({
-      featured: decorate(featured, ctx),
-      newest: decorate(newest, ctx),
-      stats,
-      counts: categoryCounts(),
-      wishIds,
-    }, { ...ctx, wishIds }));
   }
 
   if (method === 'GET' && pathname === '/browse') {
