@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyPage, start as verifyStart, callback as verifyCallback } from './verify.js';
+import { verifyPage, callbackPage, finish } from './verify.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -66,12 +66,12 @@ export function createHandler() {
       return verifyPage(res);
     }
 
-    if (method === 'GET' && pathname === '/verify/start') {
-      return verifyStart(res);
+    if (method === 'GET' && pathname === '/verify/callback') {
+      return callbackPage(res);
     }
 
-    if (method === 'GET' && pathname === '/verify/callback') {
-      return verifyCallback(req, res, url);
+    if (method === 'POST' && pathname === '/verify/finish') {
+      return finish(req, res);
     }
 
     notFound(res);

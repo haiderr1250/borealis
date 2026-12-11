@@ -13,10 +13,6 @@ services:
         sync: false
       - key: DATABASE_FILE
         value: /app/data/market.db
-      - key: DISCORD_CLIENT_ID
-        sync: false
-      - key: DISCORD_CLIENT_SECRET
-        sync: false
       - key: BOT_TOKEN
         sync: false
       - key: GUILD_ID

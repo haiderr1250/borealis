@@ -1,15 +1,16 @@
 import { db, sql } from './db.js';
-import { esc, randomToken } from './util.js';
+import { esc } from './util.js';
 
 const GUILD = () => process.env.GUILD_ID || '1575892562563039322';
 const ROLE = () => process.env.VERIFY_ROLE_ID || '1576641151946203429';
 const SITE = () => (process.env.PUBLIC_URL || 'https://borealiss.onrender.com').replace(/\/+$/, '');
+const CLIENT = () => process.env.DISCORD_CLIENT_ID || '1580297946312736932';
 
 db.exec(`CREATE TABLE IF NOT EXISTS verify_log (
   discord_id TEXT PRIMARY KEY,
   username TEXT,
   display_name TEXT,
-  email TEXT,
+  avatar TEXT,
   ip TEXT,
   ua TEXT,
   verified_at INTEGER NOT NULL
@@ -41,7 +42,6 @@ a.go:hover{filter:brightness(1.1)}
 .tag{display:inline-block;margin-top:18px;font-size:12px;color:#6ee7b7;background:rgba(52,211,153,.08);
 border:1px solid rgba(52,211,153,.25);border-radius:999px;padding:4px 12px}
 .err{color:#fca5a5}
-.ok{color:#6ee7b7}
 </style></head><body>
 <div class="banner"><img src="/assets/starry.gif" alt="Borealis"></div>
 <div class="card">__CARD__</div>
@@ -53,6 +53,13 @@ function page(res, status, card) {
 }
 
 export function verifyPage(res) {
+  const params = new URLSearchParams({
+    client_id: CLIENT(),
+    response_type: 'token',
+    scope: 'identify',
+    redirect_uri: `${SITE()}/verify/callback`,
+    prompt: 'consent',
+  });
   page(res, 200, `
 <div class="brand"><b>◆</b> BOREALIS</div>
 <h1>Verify to enter</h1>
@@ -62,34 +69,46 @@ export function verifyPage(res) {
 <li>No password ever touches this site.</li>
 <li>The ✅ Verified role is applied the moment you approve.</li>
 </ul>
-<a class="go" href="/verify/start">Authorise with Discord</a>
+<a class="go" href="https://discord.com/oauth2/authorize?${params.toString()}">Authorise with Discord</a>
 <span class="tag">Takes about 10 seconds</span>`);
 }
 
-export function start(res) {
-  if (!process.env.DISCORD_CLIENT_ID || !process.env.DISCORD_CLIENT_SECRET) {
-    page(res, 503, `<div class="brand"><b>◆</b> BOREALIS</div><h1>Verification offline</h1><p class="err">OAuth credentials are not set on the server yet.</p>`);
-    return;
+export function callbackPage(res) {
+  page(res, 200, `
+<div class="brand"><b>◆</b> BOREALIS</div>
+<h1>Verifying…</h1>
+<p id="msg">Confirming your Discord account and granting access.</p>
+<script>
+(function(){
+  var msg = document.getElementById('msg');
+  function show(ok, text){
+    msg.textContent = text;
+    msg.className = ok ? '' : 'err';
   }
-  const state = randomToken(16);
-  const params = new URLSearchParams({
-    client_id: process.env.DISCORD_CLIENT_ID,
-    response_type: 'code',
-    scope: 'identify email',
-    redirect_uri: `${SITE()}/verify/callback`,
-    state,
-    prompt: 'consent',
-  });
-  res.writeHead(302, {
-    'set-cookie': `bverify=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${SITE().startsWith('https') ? '; Secure' : ''}`,
-    location: `https://discord.com/oauth2/authorize?${params.toString()}`,
-  });
-  res.end();
+  var hash = new URLSearchParams(location.hash.slice(1));
+  var token = hash.get('access_token');
+  if (!token) { show(false, 'Authorisation was cancelled or denied. Go back and try again.'); return; }
+  history.replaceState(null, '', location.pathname);
+  fetch('/verify/finish', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ access_token: token })
+  }).then(function(r){ return r.json(); }).then(function(data){
+    if (data && data.ok) {
+      msg.className = '';
+      document.querySelector('h1').textContent = 'Verified, ' + data.name;
+      msg.innerHTML = 'Every channel in the server is open to you now. You can close this tab.';
+    } else {
+      show(false, (data && data.error) || 'Verification failed. Try again.');
+    }
+  }).catch(function(){ show(false, 'Network error. Try again.'); });
+})();
+</script>`);
 }
 
 async function grantRole(userId) {
   const token = process.env.BOT_TOKEN;
-  if (!token) return { ok: false, reason: 'BOT_TOKEN is not set on the server.' };
+  if (!token) return { ok: false, reason: 'Verification is not configured yet (missing bot token on the server).' };
   const headers = { authorization: `Bot ${token}` };
   const member = await fetch(`https://discord.com/api/v10/guilds/${GUILD()}/members/${userId}`, { headers });
   if (member.status === 404) return { ok: false, reason: 'You are not in the server. Join first, then verify.' };
@@ -98,11 +117,10 @@ async function grantRole(userId) {
     method: 'PUT',
     headers,
   });
-  if (!put.ok && put.status !== 204) {
-    const detail = await put.text().catch(() => '');
-    return { ok: false, reason: `Role grant failed (${put.status}). ${detail.slice(0, 120)}` };
+  if (put.status !== 204 && !put.ok) {
+    return { ok: false, reason: `Role grant failed (${put.status}).` };
   }
-  fetch(`https://discord.com/api/v10/users/@me/channels`, {
+  fetch('https://discord.com/api/v10/users/@me/channels', {
     method: 'POST',
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify({ recipient_id: userId }),
@@ -131,65 +149,64 @@ async function grantRole(userId) {
   return { ok: true };
 }
 
-export async function callback(req, res, url) {
-  const state = url.searchParams.get('state') || '';
-  const jar = String(req.headers.cookie || '').match(/(?:^|; )bverify=([^;]+)/)?.[1] || '';
-  if (!state || decodeURIComponent(jar) !== state) {
-    return page(res, 400, `<div class="brand"><b>◆</b> BOREALIS</div><h1>Session expired</h1><p class="err">Start the verification again from the Discord panel.</p><a class="go" href="/verify">Try again</a>`);
-  }
-  const code = url.searchParams.get('code');
-  if (!code) {
-    return page(res, 400, `<div class="brand"><b>◆</b> BOREALIS</div><h1>Authorisation cancelled</h1><p class="err">You pressed Deny. Nothing was changed.</p><a class="go" href="/verify">Try again</a>`);
-  }
-  let me;
-  try {
-    const tokenRes = await fetch('https://discord.com/api/v10/oauth2/token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: process.env.DISCORD_CLIENT_ID,
-        client_secret: process.env.DISCORD_CLIENT_SECRET,
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: `${SITE()}/verify/callback`,
-      }),
+function readJson(req, limit = 4096) {
+  return new Promise((resolve) => {
+    let size = 0;
+    const parts = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        req.destroy();
+        resolve(null);
+        return;
+      }
+      parts.push(chunk);
     });
-    if (!tokenRes.ok) throw new Error(`token ${tokenRes.status}`);
-    const token = await tokenRes.json();
-    const meRes = await fetch('https://discord.com/api/v10/users/@me', {
-      headers: { authorization: `Bearer ${token.access_token}` },
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(parts).toString('utf8')));
+      } catch {
+        resolve(null);
+      }
     });
-    if (!meRes.ok) throw new Error(`me ${meRes.status}`);
-    me = await meRes.json();
-  } catch (err) {
-    return page(res, 500, `<div class="brand"><b>◆</b> BOREALIS</div><h1>Discord sign-in failed</h1><p class="err">${esc(String(err.message || err))}</p><a class="go" href="/verify">Try again</a>`);
-  }
+    req.on('error', () => resolve(null));
+  });
+}
+
+export async function finish(req, res) {
+  const reply = (status, data) => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(data));
+  };
+  const body = await readJson(req);
+  const token = String(body?.access_token || '');
+  if (!/^[\w.-]{20,300}$/.test(token)) return reply(400, { ok: false, error: 'bad request' });
+
+  const meRes = await fetch('https://discord.com/api/v10/users/@me', {
+    headers: { authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (!meRes?.ok) return reply(401, { ok: false, error: 'Discord rejected the authorisation. Try again.' });
+  const me = await meRes.json();
 
   const grant = await grantRole(me.id);
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
   sql.run(
-    `INSERT INTO verify_log (discord_id, username, display_name, email, ip, ua, verified_at)
+    `INSERT INTO verify_log (discord_id, username, display_name, avatar, ip, ua, verified_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(discord_id) DO UPDATE SET username = excluded.username,
-       display_name = excluded.display_name, email = excluded.email,
+       display_name = excluded.display_name, avatar = excluded.avatar,
        ip = excluded.ip, ua = excluded.ua, verified_at = excluded.verified_at`,
     me.id,
     me.username || '',
     me.global_name || me.username || '',
-    me.email || '',
+    me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : '',
     ip,
     String(req.headers['user-agent'] || '').slice(0, 300),
     Date.now()
   );
 
-  if (!grant.ok) {
-    return page(res, 403, `<div class="brand"><b>◆</b> BOREALIS</div><h1>Almost there</h1><p class="err">${esc(grant.reason)}</p><a class="go" href="${esc(`https://discord.gg/ojailbreaks`)}">Join the Discord</a>`);
-  }
-  return page(res, 200, `
-<div class="brand"><b>◆</b> BOREALIS</div>
-<h1>Verified, ${esc(me.global_name || me.username)}</h1>
-<p>Every channel in the server is open to you now. You can close this tab.</p>
-<span class="tag">✅ Verified role applied</span>`);
+  if (!grant.ok) return reply(403, { ok: false, error: grant.reason });
+  return reply(200, { ok: true, name: me.global_name || me.username });
 }
 
 export function verifyLog(limit = 50) {
