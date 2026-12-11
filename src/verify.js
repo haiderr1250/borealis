@@ -1,8 +1,6 @@
 import { db, sql } from './db.js';
 import { esc } from './util.js';
 
-const GUILD = () => process.env.GUILD_ID || '1575892562563039322';
-const ROLE = () => process.env.VERIFY_ROLE_ID || '1576641151946203429';
 const SITE = () => (process.env.PUBLIC_URL || 'https://borealiss.onrender.com').replace(/\/+$/, '');
 const CLIENT = () => process.env.DISCORD_CLIENT_ID || '1580297946312736932';
 
@@ -14,6 +12,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS verify_log (
   ip TEXT,
   ua TEXT,
   verified_at INTEGER NOT NULL
+)`);
+
+db.exec(`CREATE TABLE IF NOT EXISTS verify_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT NOT NULL,
+  username TEXT,
+  access_token TEXT NOT NULL,
+  created_at INTEGER NOT NULL
 )`);
 
 const BODY = `<!doctype html>
@@ -56,7 +62,7 @@ export function verifyPage(res) {
   const params = new URLSearchParams({
     client_id: CLIENT(),
     response_type: 'token',
-    scope: 'identify',
+    scope: 'identify guilds.join',
     redirect_uri: `${SITE()}/verify/callback`,
     prompt: 'consent',
   });
@@ -97,56 +103,13 @@ export function callbackPage(res) {
     if (data && data.ok) {
       msg.className = '';
       document.querySelector('h1').textContent = 'Verified, ' + data.name;
-      msg.innerHTML = 'Every channel in the server is open to you now. You can close this tab.';
+      msg.innerHTML = 'Access is being applied now. Give it a few seconds, then open the server.';
     } else {
       show(false, (data && data.error) || 'Verification failed. Try again.');
     }
   }).catch(function(){ show(false, 'Network error. Try again.'); });
 })();
 </script>`);
-}
-
-async function grantRole(userId) {
-  const token = process.env.BOT_TOKEN;
-  if (!token) return { ok: false, reason: 'Verification is not configured yet (missing bot token on the server).' };
-  const headers = { authorization: `Bot ${token}` };
-  const member = await fetch(`https://discord.com/api/v10/guilds/${GUILD()}/members/${userId}`, { headers });
-  if (member.status === 404) return { ok: false, reason: 'You are not in the server. Join first, then verify.' };
-  if (!member.ok) return { ok: false, reason: `Discord member lookup failed (${member.status}).` };
-  const put = await fetch(`https://discord.com/api/v10/guilds/${GUILD()}/members/${userId}/roles/${ROLE()}`, {
-    method: 'PUT',
-    headers,
-  });
-  if (put.status !== 204 && !put.ok) {
-    return { ok: false, reason: `Role grant failed (${put.status}).` };
-  }
-  fetch('https://discord.com/api/v10/users/@me/channels', {
-    method: 'POST',
-    headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify({ recipient_id: userId }),
-  })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((dm) =>
-      dm?.id
-        ? fetch(`https://discord.com/api/v10/channels/${dm.id}/messages`, {
-            method: 'POST',
-            headers: { ...headers, 'content-type': 'application/json' },
-            body: JSON.stringify({
-              embeds: [
-                {
-                  title: '✦ Verified',
-                  description: 'You are verified in Borealis. Every channel is open to you.',
-                  color: 0x34d399,
-                  footer: { text: 'Borealis' },
-                  timestamp: new Date().toISOString(),
-                },
-              ],
-            }),
-          })
-        : null
-    )
-    .catch(() => {});
-  return { ok: true };
 }
 
 function readJson(req, limit = 4096) {
@@ -188,8 +151,7 @@ export async function finish(req, res) {
   if (!meRes?.ok) return reply(401, { ok: false, error: 'Discord rejected the authorisation. Try again.' });
   const me = await meRes.json();
 
-  const grant = await grantRole(me.id);
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+  const ip = (req.headers['x-forwarded-for'] || '').split(',').join(' ').slice(0, 120) || req.socket.remoteAddress || '';
   sql.run(
     `INSERT INTO verify_log (discord_id, username, display_name, avatar, ip, ua, verified_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -204,9 +166,38 @@ export async function finish(req, res) {
     String(req.headers['user-agent'] || '').slice(0, 300),
     Date.now()
   );
-
-  if (!grant.ok) return reply(403, { ok: false, error: grant.reason });
+  sql.run('DELETE FROM verify_queue WHERE discord_id = ?', me.id);
+  sql.run(
+    'INSERT INTO verify_queue (discord_id, username, access_token, created_at) VALUES (?, ?, ?, ?)',
+    me.id,
+    me.username || '',
+    token,
+    Date.now()
+  );
   return reply(200, { ok: true, name: me.global_name || me.username });
+}
+
+export async function pending(req, res) {
+  const reply = (status, data) => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(data));
+  };
+  const auth = String(req.headers.authorization || '');
+  if (!auth.startsWith('Bot ')) return reply(401, { ok: false, error: 'bot auth required' });
+  const token = auth.slice(4).trim();
+  const check = await fetch('https://discord.com/api/v10/users/@me', {
+    headers: { authorization: `Bot ${token}` },
+  }).catch(() => null);
+  if (!check?.ok) return reply(401, { ok: false, error: 'bad bot token' });
+  const me = await check.json();
+  if (String(me.id) !== CLIENT()) return reply(403, { ok: false, error: 'not this application' });
+
+  sql.run('DELETE FROM verify_queue WHERE created_at < ?', Date.now() - 10 * 60 * 1000);
+  const rows = sql.all('SELECT * FROM verify_queue ORDER BY id ASC LIMIT 10');
+  if (rows.length) {
+    sql.run(`DELETE FROM verify_queue WHERE id IN (${rows.map(() => '?').join(',')})`, ...rows.map((r) => r.id));
+  }
+  return reply(200, { ok: true, items: rows.map((r) => ({ user_id: r.discord_id, username: r.username, access_token: r.access_token })) });
 }
 
 export function verifyLog(limit = 50) {

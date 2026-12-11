@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyPage, callbackPage, finish } from './verify.js';
+import { verifyPage, callbackPage, finish, pending } from './verify.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -72,6 +72,10 @@ export function createHandler() {
 
     if (method === 'POST' && pathname === '/verify/finish') {
       return finish(req, res);
+    }
+
+    if (method === 'GET' && pathname === '/verify/pending') {
+      return pending(req, res);
     }
 
     notFound(res);
